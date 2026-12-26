@@ -32,41 +32,29 @@ resource "aws_instance" "pub_ec2" {
     create_before_destroy = true
   }
 
-  provisioner "remote-exec" {
-    inline = [
-      "sudo apt-get update -y",
-      "sudo apt-get install -y nginx",
-      "sudo tee /var/www/html/index.html > /dev/null <<'EOF'",
-      "<!DOCTYPE html>",
-      "<html>",
-      "<head>",
-      "    <title>Hello from Terraform</title>",
-      "</head>",
-      "<body>",
-      "    <h1>Hello from Terraform</h1>",
-      "</body>",
-      "</html>",
-      "EOF",
-
-      "sudo systemctl start nginx",
-      "sudo systemctl enable nginx",
-
-      "sudo ufw --force enable",
-      "sudo ufw allow 22/tcp",
-      "sudo ufw allow 80/tcp",
-      "sudo ufw allow 443/tcp",
-
-      "echo 'Access your site at: http://${self.public_ip}'"
-    ]
-
-    connection {
-      type        = "ssh"
-      user        = "ubuntu"
-      private_key = file("~/.ssh/terraform-key")
-      host        = self.public_ip
-      timeout     = "10m"
-    }
-  }
+  # Runs on first boot, so Terraform does not need SSH access to the server
+  user_data = <<-EOT
+    #!/bin/bash
+    set -e
+    apt-get update -y
+    apt-get install -y nginx
+    cat > /var/www/html/index.html <<'EOF'
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Hello from Terraform</title>
+    </head>
+    <body>
+        <h1>Hello from Terraform</h1>
+    </body>
+    </html>
+    EOF
+    ufw allow 22/tcp
+    ufw allow 80/tcp
+    ufw allow 443/tcp
+    ufw --force enable
+    systemctl enable --now nginx
+  EOT
 
   provisioner "local-exec" {
     command = "echo 'Public instance ${self.id} created with IP ${self.public_ip}' >> terraform-instances.log"

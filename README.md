@@ -1,10 +1,9 @@
 # AWS Infrastructure with Terraform
 
-> Production-ready AWS infrastructure deployment with VPC, EC2, and automated Nginx web server configuration.
+> AWS infrastructure deployment with VPC, EC2, and automated Nginx web server configuration.
 
 [![Terraform](https://img.shields.io/badge/Terraform-≥1.0.0-623CE4?logo=terraform)](https://www.terraform.io/)
-[![AWS](https://img.shields.io/badge/AWS-us--east--2-FF9900?logo=amazon-aws)](https://aws.amazon.com/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![AWS](https://img.shields.io/badge/AWS-ap--south--1-FF9900?logo=amazon-aws)](https://aws.amazon.com/)
 
 ---
 
@@ -17,7 +16,7 @@ This project automates the deployment of AWS infrastructure using Terraform with
 - Multi-environment support (prod/non-prod)
 - Dynamic security group rules
 - Automated Nginx web server setup
-- S3 backend with DynamoDB state locking
+- S3 remote state
 - Lifecycle policies for resource protection
 
 ---
@@ -110,8 +109,8 @@ curl http://$(terraform output -raw public_instance_ip)
 ```json
 {
   "environment": "prod",
-  "instance_type": "t3.small",
-  "instance_count": 2,
+  "instance_type": "t3.micro",
+  "instance_count": 1,
   "ingress_rules": [...]
 }
 ```
@@ -120,11 +119,13 @@ curl http://$(terraform output -raw public_instance_ip)
 
 | Parameter | Non-Prod | Production |
 |-----------|----------|------------|
-| Instance Type | t3.micro | t3.small |
-| Instance Count | 1 | 2 |
-| HTTP Access | ✅ | ❌ |
-| HTTPS Access | ✅ | ✅ |
-| SSH Access | 0.0.0.0/0 | 10.0.0.0/8 |
+| Instance Type | t3.micro | t3.micro |
+| Instances | 1 public, 1 private | 1 public, 1 private |
+| Port 80 (HTTP) | Open | Closed |
+| Port 443 (HTTPS) | Closed | Open |
+| SSH Access | 0.0.0.0/0 (lab only) | 10.0.0.0/8 (private networks) |
+
+Production SSH needs a VPN, a bastion or another private route into the VPC. Nginx serves plain HTTP by default, so production needs a TLS certificate before port 443 answers.
 
 ---
 
@@ -179,8 +180,7 @@ terraform destroy -var-file="locals_non_prod.json"
 ### EC2 Module
 - SSH key pair management
 - Auto-configured EC2 instances
-- Remote-exec provisioners
-- Nginx web server setup
+- Nginx installed on first boot with user data
 - Conditional instance creation
 
 ---
@@ -194,9 +194,7 @@ terraform destroy -var-file="locals_non_prod.json"
 - Log files
 
 **Backend Security:**
-- S3 encrypted storage
-- DynamoDB state locking
-- Versioned state files
+- State is kept in an S3 bucket, not in Git
 
 ---
 
@@ -210,9 +208,10 @@ terraform output
 
 **Available outputs:**
 - `public_instance_ip` - Public IP address
-- `public_instance_id` - EC2 instance ID
 - `vpc_id` - VPC identifier
 - `security_group_id` - Security group ID
+- `public_subnet_id` - Public subnet ID
+- `private_subnet_id` - Private subnet ID
 
 ---
 
@@ -232,7 +231,6 @@ rm -rf .terraform/ terraform.tfstate*
 
 - [Terraform Documentation](https://www.terraform.io/docs)
 - [AWS Provider Docs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs)
-- [Project Wiki](https://github.com/3bdo7amouda/nti-terraform-project/wiki)
 
 ---
 
@@ -250,7 +248,7 @@ Contributions are welcome! Please follow these steps:
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT
 
 ---
 
@@ -273,4 +271,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 **Version:** 1.0.0  
 **Last Updated:** January 18, 2026  
-**Status:** ✅ Production Ready
+**Status:** Training project from the NTI DevOps internship
